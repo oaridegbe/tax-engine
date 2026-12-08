@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeductIQ Engine — Personal Tax Calculator</title>
+<style>
+  :root{--bg:#0f1420;--panel:#1a2130;--panel2:#222b3d;--accent:#4ade80;--accent2:#22d3ee;--text:#e8edf5;--muted:#8b96ab;--border:#2c3648;--warn:#fbbf24;--bad:#f87171}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,sans-serif}
+  body{background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:120px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:18px 32px;border-bottom:1px solid var(--border);background:var(--panel);flex-wrap:wrap;gap:8px}
+  .logo{font-size:1.4rem;font-weight:700}.logo span{color:var(--accent)}
+  .badge{font-size:.72rem;background:var(--panel2);border:1px solid var(--border);padding:4px 12px;border-radius:20px;color:var(--muted)}
+  main{max-width:1120px;margin:0 auto;padding:28px 22px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+  .tab{padding:9px 18px;border-radius:22px;background:var(--panel);border:1px solid var(--border);font-size:.85rem;color:var(--muted);cursor:pointer}
+  .tab.active{background:var(--accent);color:#0f1420;font-weight:700;border-color:var(--accent)}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:26px;margin-bottom:20px}
+  .card h2{font-size:1.1rem;margin-bottom:4px}.card .sub{color:var(--muted);font-size:.85rem;margin-bottom:16px}
+  label{display:block;font-size:.82rem;color:var(--muted);margin-top:14px}
+  input,select{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:.95rem;margin-top:6px}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .hidden{display:none}
+  .ded{display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--panel2);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;padding:12px 16px;margin-top:10px}
+  .ded .info p{font-size:.9rem}.ded .hint{font-size:.73rem;color:var(--muted)}
+  .ded input{width:130px;margin-top:0;flex-shrink:0}
+  .toggle{width:44px;height:24px;border-radius:20px;background:var(--border);position:relative;cursor:pointer;flex-shrink:0;transition:.2s}
+  .toggle.on{background:var(--accent)}.toggle::after{content:'';position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.2s}
+  .toggle.on::after{left:23px}
+  .kv{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px dashed var(--border);font-size:.92rem}
+  .kv b{font-variant-numeric:tabular-nums}.kv.total{border-bottom:none;font-size:1.05rem;padding-top:14px}
+  .refund{color:var(--accent)}.owe{color:var(--bad)}
+  .panel-title{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--accent2);margin:20px 0 4px}
+  .note{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);color:var(--warn);border-radius:10px;padding:12px 16px;font-size:.82rem;margin-top:18px;line-height:1.5}
+  .bar{height:8px;background:var(--panel2);border-radius:6px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0%;transition:.4s}
+  .sticky{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--border);padding:16px 32px;display:flex;justify-content:space-between;align-items:center;z-index:10;flex-wrap:wrap;gap:8px}
+  .sticky .big{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .sticky small{color:var(--muted)}
+  .src{font-size:.7rem;color:var(--muted);margin-top:14px;line-height:1.6}
+  .bizrow{display:grid;grid-template-columns:1.4fr 1fr .8fr auto;gap:10px;align-items:end;margin-top:10px}
+  .bizrow .del{background:none;border:none;color:var(--bad);cursor:pointer;font-size:1.1rem;padding:10px 4px}
+  .btn-ghost{background:transparent;color:var(--accent2);border:1px solid var(--accent2);padding:10px 20px;border-radius:10px;cursor:pointer;font-size:.9rem;margin-top:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Deduct<span>IQ</span> Engine 🧠</div>
+  <div class="badge">Current tax-year parameters · Personal estimator — not tax advice · nothing is transmitted anywhere</div>
+</header>
+<main>
+  <div class="tabs">
+    <div class="tab active" data-t="1">1 · Income & Withholding</div>
+    <div class="tab" data-t="2">2 · Businesses (EIN)</div>
+    <div class="tab" data-t="3">3 · Deduction Checklist</div>
+    <div class="tab" data-t="4">4 · Live Results</div>
+  </div>
+
+  <!-- TAB 1 -->
+  <div class="card" id="tab1">
+    <h2>💵 Income & Withholding</h2>
+    <p class="sub">From your W-2 (Boxes 1, 2, 4, 6) plus any estimated payments already made.</p>
+    <div class="row">
+      <div><label>Filing status</label>
+        <select id="status">
+          <option value="single">Single</option>
+          <option value="mfj">Married Filing Jointly</option>
+          <option value="mfs">Married Filing Separately</option>
+          <option value="hoh">Head of Household</option>
+        </select></div>
+      <div><label>W-2 wages, Box 1 (yours + spouse if MFJ)</label><input type="number" id="wages" value="85000"></div>
+      <div><label>Federal income tax withheld, Box 2</label><input type="number" id="wh" value="11000"></div>
+    </div>
+    <div class="row">
+      <div><label>Social Security tax withheld, Box 4</label><input type="number" id="sswh" value="5270"></div>
+      <div><label>Medicare tax withheld, Box 6</label><input type="number" id="medwh" value="1232"></div>
+      <div><label>Estimated quarterly payments made</label><input type="number" id="estpay" value="0"></div>
+    </div>
+    <div class="row" style="margin-top:4px">
+      <div><label>Qualifying children under 17 (CTC)</label><input type="number" id="kids" value="1" min="0"></div>
+      <div><label>Children born during 2026 (extra $1,000 baby credit)</label><input type="number" id="newborns" value="0" min="0"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:10px;margin-top:16px;cursor:pointer">
+      <input type="checkbox" id="senior" style="width:auto;margin:0"> Taxpayer (and spouse, if MFJ) is 65 or blind — adds extra standard deduction
+    </label>
+  </div>
+
+  <!-- TAB 2 -->
+  <div class="card hidden" id="tab2">
+    <h2>🏢 Your Businesses</h2>
+    <p class="sub">Add each entity. Enter gross income and the engine nets your expenses from the checklist against it (Schedule C logic).</p>
+    <div class="bizrow" style="margin-top:0">
+      <div><label>Business name</label><input type="text" id="bname" placeholder="Atlas Consulting LLC"></div>
+      <div><label>EIN (XX-XXXXXXX)</label><input type="text" id="bein" placeholder="12-3456789" maxlength="10"></div>
+      <div><label>Gross receipts</label><input type="number" id="bgross" value="120000"></div>
+      <button class="del" onclick="addBiz()" style="color:var(--accent2);font-size:.85rem;border:1px solid var(--accent2);border-radius:8px;padding:10px 14px">＋ Add</button>
+    </div>
+    <div id="bizList"></div>
+    <div class="note" style="margin-top:16px">Net profit = gross receipts − business expenses you toggle in the checklist. The engine computes self-employment tax (15.3%) and the QBI 20% pass-through deduction per entity rules.</div>
+  </div>
+
+  <!-- TAB 3 -->
+  <div class="card hidden" id="tab3">
+    <h2>✅ Deduction Checklist</h2>
+    <p class="sub">Toggle what applies and enter your real numbers. Everything recalculates instantly. Mileage uses both 2026 rates (72.5¢ Jan–Jun, 76¢ Jul–Dec).</p>
+    <div class="panel-title">Vehicle</div>
+    <div class="ded"><div class="info"><p>Business mileage — standard rate</p><div class="hint">72.5¢/mi Jan–Jun · 76¢/mi Jul–Dec — update yearly from the IRS notice</div></div>
+      <div style="display:flex;gap:8px;align-items:center"><input type="number" id="miH1" placeholder="mi Jan–Jun" title="Miles Jan–Jun"><input type="number" id="miH2" placeholder="mi Jul–Dec" title="Miles Jul–Dec"></div>
+      <div class="toggle" data-ded="mileage"></div></div>
+    <div class="ded"><div class="info"><p>Actual vehicle expenses (gas, insurance, repairs, depreciation)</p><div class="hint">Use instead of standard mileage — compare both, take the larger</div></div>
+      <input type="number" id="amt_vehicle" placeholder="$"><div class="toggle" data-ded="vehicle"></div></div>
+
+    <div class="panel-title">Home & Operations</div>
+    <div class="ded"><div class="info"><p>Home office (simplified $5/sq ft, max 300 sq ft)</p><div class="hint">Regular & exclusive use — max $1,500 simplified</div></div>
+      <input type="number" id="amt_homeoffice" placeholder="$"><div class="toggle" data-ded="homeoffice"></div></div>
+    <div class="ded"><div class="info"><p>Equipment / software / supplies (Sec. 179 + bonus depreciation)</p><div class="hint">2026 OBBBA: 100% bonus depreciation permanent</div></div>
+      <input type="number" id="amt_equip" placeholder="$"><div class="toggle" data-ded="equip"></div></div>
+    <div class="ded"><div class="info"><p>Phone & internet (business %)</p><div class="hint">Deduct business-use portion</div></div>
+      <input type="number" id="amt_phone" placeholder="$"><div class="toggle" data-ded="phone"></div></div>
+    <div class="ded"><div class="info"><p>Professional fees (CPA, legal, coaching)</p><div class="hint">Fully deductible</div></div>
+      <input type="number" id="amt_prof" placeholder="$"><div class="toggle" data-ded="prof"></div></div>
+    <div class="ded"><div class="info"><p>Contractors / freelancers (1099-NEC)</p><div class="hint">Payments to non-employees</div></div>
+      <input type="number" id="amt_contractors" placeholder="$"><div class="toggle" data-ded="contractors"></div></div>
+    <div class="ded"><div class="info"><p>Business interest & credit card interest (business cards only)</p><div class="hint">Personal card interest is not deductible</div></div>
+      <input type="number" id="amt_interest" placeholder="$"><div class="toggle" data-ded="interest"></div></div>
+    <div class="ded"><div class="info"><p>Education & certifications for the business</p><div class="hint">Maintains or improves skills</div></div>
+      <input type="number" id="amt_edu" placeholder="$"><div class="toggle" data-ded="edu"></div></div>
+
+    <div class="panel-title">Travel, Meals & Adjustments</div>
+    <div class="ded"><div class="info"><p>Business travel (flights, hotels, 50% of meals)</p><div class="hint">Away from tax home overnight</div></div>
+      <input type="number" id="amt_travel" placeholder="$"><div class="toggle" data-ded="travel"></div></div>
+    <div class="ded"><div class="info"><p>Self-employed health insurance premiums</p><div class="hint">Above-the-line adjustment (not Schedule C) — if not eligible for employer coverage</div></div>
+      <input type="number" id="amt_sehealth" placeholder="$"><div class="toggle" data-ded="sehealth"></div></div>
+    <div class="ded"><div class="info"><p>Retirement contributions (SEP-IRA / Solo 401(k))</p><div class="hint">2026 limit $70,000; SEP up to 25% of comp — deductible</div></div>
+      <input type="number" id="amt_retire" placeholder="$"><div class="toggle" data-ded="retire"></div></div>
+
+    <div class="panel-title">Itemized (compare vs. standard)</div>
+    <div class="ded" style="border-left-color:var(--accent2)"><div class="info"><p>Itemized deductions (mortgage interest, SALT, charity…)</p><div class="hint">2026 SALT cap $40,400 (phases down at high income). Engine takes the larger of itemized vs. standard.</div></div>
+      <input type="number" id="amt_itemized" placeholder="$"><div class="toggle" data-ded="itemized"></div></div>
+  </div>
+
+  <!-- TAB 4 -->
+  <div class="card hidden" id="tab4">
+    <h2>📊 Live Results</h2>
+    <p class="sub">Federal only (Texas: no state income tax needed). Recalculates as you type. Parameters loaded: <b id="yrLabel"></b></p>
+    <div id="report"></div>
+    <div class="panel-title">Marginal bracket pressure</div>
+    <div class="bar"><i id="mbr"></i></div>
+    <div style="font-size:.8rem;color:var(--muted);margin-top:6px" id="mbrTxt"></div>
+    <div class="note">⚠️ Simplifications: QBI ignores SSTB/W-2-wage/property limits below the 2026 phase-in ($201,775 single / $403,500 MFJ) — engine shows a warning if you're above it. No AMT, NIIT, or state tax (none needed for TX). CTC/EITC modeled from 2026 tables — EITC also requires investment income under the limit (~$12k) and SSNs for the children. Have your preparer confirm.</div>
+    <div class="src">Parameters source: annual IRS Revenue Procedure (Rev. Proc. 2025-32) for brackets, standard deduction, QBI thresholds, credits · IRS mileage notices · annual SS wage base announcement · OBBBA (100% bonus depreciation, permanent QBI). Update the marked constants block each January.</div>
+  </div>
+</main>
+
+<div class="sticky">
+  <div><small id="sSummary">Enter your numbers</small></div>
+  <div style="text-align:right"><small>Estimated federal refund / (owed)</small><div class="big" id="sRefund">—</div></div>
+</div>
+
+<script>
+/* ==================================================================
+   TAX PARAMETERS — UPDATE ONCE PER YEAR (new IRS Rev. Proc. each fall)
+   Replace the values below with the new year's figures, bump the
+   year label, done. The math never changes.
+   ================================================================== */
+const TAX_YEAR = 2026; // <-- update this label each year
+const BR = {
+  single:[[12400,.10],[50400,.12],[105700,.22],[201775,.24],[256225,.32],[640600,.35],[Infinity,.37]],
+  mfj:  [[24800,.10],[100800,.12],[211400,.22],[403550,.24],[512450,.32],[768700,.35],[Infinity,.37]],
+  mfs:  [[12400,.10],[50400,.12],[105700,.22],[201775,.24],[256225,.32],[384350,.35],[Infinity,.37]],
+  hoh:  [[17700,.10],[67450,.12],[105700,.22],[201750,.24],[256200,.32],[640600,.35],[Infinity,.37]]
+};
+const STD = {single:16100, mfj:32200, mfs:16100, hoh:24150};
+const SENIOR_EXTRA = {single:2050, hoh:2050, mfs:1650, mfj:1650}; // per qualifying 65+/blind person
+const SS_WAGE_BASE = 184500;
+const ADDL_MED_THRESH = {single:200000, hoh:200000, mfs:125000, mfj:250000};
+const QBI_THRESH = {single:201775, hoh:201775, mfs:201775, mfj:403500};
+const MILE = {h1:0.725, h2:0.76}; // <-- current-year standard mileage rate(s)
+const CTC_PER_CHILD = 2200, CTC_REFUNDABLE = 1700, CTC_PHASEOUT = {single:200000,hoh:200000,mfs:200000,mfj:400000};
+const BABY_CREDIT = 1000; // OBBBA additional credit per child born 2026–2028
+/* EITC 2026 by # children: [maxCredit, incomeAtMax, phaseoutBeg_single, phaseoutEnd_single, phaseoutBeg_mfj, phaseoutEnd_mfj] */
+const EITC = {0:[664,8680,10860,19540,18140,26820],
+              1:[4427,13020,23890,51593,31160,58863],
+              2:[7316,18290,23890,58629,31160,65899],
+              3:[8231,18290,23890,62974,31160,70224]};
+
+function taxOn(ti, status){
+  ti = Math.max(0, ti); const br = BR[status]; let tax = 0, prev = 0;
+  for(const [top,rate] of br){ if(ti>prev){ tax += (Math.min(ti,top)-prev)*rate; prev=top; } else break; }
+  return tax;
+}
+
+const biz = [];
+function addBiz(){
+  const n=$('bname').value.trim(), e=$('bein').value.trim(), g=+$('bgross').value||0;
+  if(!n || !/^\d{2}-?\d{7}$/.test(e)){alert('Enter a business name and a valid EIN (XX-XXXXXXX).');return;}
+  biz.push({name:n, ein:e, gross:g}); renderBiz();
+  $('bname').value=''; $('bein').value=''; $('bgross').value='';
+}
+function delBiz(i){biz.splice(i,1);renderBiz();}
+function renderBiz(){
+  $('bizList').innerHTML = biz.map((b,i)=>`
+    <div class="bizrow" style="align-items:center;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:8px 14px">
+      <div><b style="color:var(--accent2)">${b.ein}</b> — ${b.name}</div>
+      <div style="font-size:.85rem;color:var(--muted)">Gross receipts</div>
+      <input type="number" value="${b.gross}" onchange="biz[${i}].gross=+this.value||0;calc()">
+      <button class="del" onclick="delBiz(${i})">✕</button>
+    </div>`).join('') || '<p style="color:var(--muted);font-size:.85rem;margin-top:12px">No businesses added yet — use the form above.</p>';
+}
+
+/* toggles */
+const on = {};
+document.querySelectorAll('.toggle').forEach(t=>{
+  t.onclick=()=>{ t.classList.toggle('on'); on[t.dataset.ded]=t.classList.contains('on'); calc(); };
+});
+function amt(id){ return +$(id).value||0; }
+
+function calc(){
+  const status=$('status').value;
+  const wages=amt('wages'), wh=amt('wh'), estpay=amt('estpay');
+  const grossBiz = biz.reduce((s,b)=>s+b.gross,0);
+
+  /* business expense deductions (Schedule C) */
+  let schC = 0, lines=[];
+  const add=(name,val)=>{ if(val>0){schC+=val; lines.push([name,val]);} };
+  const miH1=amt('miH1'), miH2=amt('miH2');
+  const mileAmt = miH1*MILE.h1 + miH2*MILE.h2;
+  if(on.mileage && mileAmt>0) add(`Vehicle mileage (${miH1.toLocaleString()} mi H1 + ${miH2.toLocaleString()} mi H2)`, mileAmt);
+  if(on.vehicle) add('Vehicle actual expenses', amt('amt_vehicle'));
+  if(on.homeoffice) add('Home office', Math.min(amt('amt_homeoffice'),1500));
+  if(on.equip) add('Equipment & supplies (Sec.179/bonus)', amt('amt_equip'));
+  if(on.phone) add('Phone & internet', amt('amt_phone'));
+  if(on.prof) add('Professional fees', amt('amt_prof'));
+  if(on.contractors) add('Contractors (1099)', amt('amt_contractors'));
+  if(on.interest) add('Business interest', amt('amt_interest'));
+  if(on.edu) add('Education & training', amt('amt_edu'));
+  if(on.travel) add('Travel (incl. 50% meals)', amt('amt_travel'));
+
+  const netProfit = Math.max(0, grossBiz - schC);
+
+  /* Self-employment tax: 15.3% on 92.35% of net profit, SS capped at wage base minus W-2 wages */
+  const seBase = netProfit * 0.9235;
+  const ssRemaining = Math.max(0, SS_WAGE_BASE - wages);
+  const seSS = Math.min(seBase, ssRemaining) * 0.124;
+  const seMed = seBase * 0.029;
+  const earnings = wages + netProfit;
+  const addlMed = Math.max(0, earnings - ADDL_MED_THRESH[status]) * 0.009;
+  const seTax = seSS + seMed + addlMed;
+  const halfSE = seTax * 0.5;
+
+  /* above-the-line adjustments */
+  const seHealth = on.sehealth ? amt('amt_sehealth') : 0;
+  const retire   = on.retire   ? amt('amt_retire')   : 0;
+
+  const agi = wages + netProfit - halfSE - seHealth - retire;
+
+  /* standard vs itemized */
+  const senior = $('senior').checked ? SENIOR_EXTRA[status] : 0;
+  const std = STD[status] + senior;
+  const item = on.itemized ? amt('amt_itemized') : 0;
+  const deduction = Math.max(std, item);
+  const usedItemized = item > std;
+
+  const taxableBeforeQBI = Math.max(0, agi - deduction);
+
+  /* QBI: 20% of qualified business income, capped at 20% of (taxable - net cap gains) */
+  const qbiDed = Math.min(0.20*netProfit, 0.20*taxableBeforeQBI);
+  const taxable = Math.max(0, taxableBeforeQBI - qbiDed);
+
+  const incomeTax = taxOn(taxable, status);
+  const taxBeforeCredits = incomeTax + seTax;
+
+  /* ---- CTC: $2,200/child, phases out $50 per $1,000 over threshold ---- */
+  const nKids = Math.max(0, Math.round(amt('kids')));
+  const nNew = Math.max(0, Math.round(amt('newborns')));
+  let ctc = nKids * CTC_PER_CHILD;
+  const ctcThresh = CTC_PHASEOUT[status];
+  if(agi > ctcThresh) ctc = Math.max(0, ctc - Math.ceil((agi-ctcThresh)/1000)*50);
+  const babyCredit = nNew * BABY_CREDIT;
+
+  /* ---- EITC: trapezoid on earned income (wages + net SE profit) ---- */
+  const earned = wages + netProfit;
+  let eitc = 0, eitcNote = '';
+  if(nKids >= 0){
+    const row = EITC[Math.min(3,nKids)];
+    const [mx, atMax, beg, end] = status==='mfj' ? [row[0],row[1],row[4],row[5]] : [row[0],row[1],row[2],row[3]];
+    if(earned >= beg && earned <= end) eitc = mx - (earned-beg)*(mx/(end-beg));
+    else if(earned < beg && earned >= 0) eitc = Math.min(mx, earned*(mx/atMax));
+    if(earned > end) eitcNote = 'earned income above phaseout — EITC = $0';
+  }
+
+  /* apply: CTC nonrefundable up to tax, then refundable portion up to $1,700/child */
+  const ctcNonref = Math.min(ctc, taxBeforeCredits);
+  const ctcRefundable = Math.min(ctc - ctcNonref + babyCredit, (nKids+nNew) * CTC_REFUNDABLE);
+  const totalCredits = ctcNonref + ctcRefundable + eitc;
+  const totalTax = taxBeforeCredits - ctcNonref - eitc;
+  const paid = wh + estpay;
+  const diff = paid + ctcRefundable - totalTax;
+
+  /* marginal bracket display */
+  const br = BR[status]; let prev=0, marg=0.10;
+  for(const [top,rate] of br){ if(taxable>prev){marg=rate;prev=top;} else break; }
+
+  /* render */
+  const fmt = n => (n<0?'−$':'$') + Math.abs(Math.round(n)).toLocaleString();
+  let rows = `
+    <div class="panel-title">Businesses (${biz.length})</div>
+    <div class="kv"><span>Gross business receipts</span><b>${fmt(grossBiz)}</b></div>
+    <div class="kv"><span>Schedule C expenses (${lines.length} categories)</span><b>−${fmt(schC)}</b></div>
+    <div class="kv"><span>Net self-employment profit</span><b>${fmt(netProfit)}</b></div>
+    ${lines.map(l=>`<div class="kv" style="font-size:.82rem;color:var(--muted)"><span>&nbsp;&nbsp;· ${l[0]}</span><b>${fmt(l[1])}</b></div>`).join('')}
+    <div class="panel-title">Return Build-Up</div>
+    <div class="kv"><span>W-2 wages</span><b>${fmt(wages)}</b></div>
+    <div class="kv"><span>+ Net business profit</span><b>${fmt(netProfit)}</b></div>
+    <div class="kv"><span>− ½ self-employment tax</span><b>−${fmt(halfSE)}</b></div>
+    <div class="kv"><span>− SE health insurance</span><b>−${fmt(seHealth)}</b></div>
+    <div class="kv"><span>− Retirement contributions</span><b>−${fmt(retire)}</b></div>
+    <div class="kv"><span><b>Adjusted Gross Income (AGI)</b></span><b>${fmt(agi)}</b></div>
+    <div class="kv"><span>− Deduction (${usedItemized?'itemized':'standard'}${senior?' + senior add-on':''})</span><b>−${fmt(deduction)}</b></div>
+    <div class="kv"><span>− QBI pass-through deduction (20%)</span><b>−${fmt(qbiDed)}</b></div>
+    <div class="kv"><span><b>Taxable income</b></span><b>${fmt(taxable)}</b></div>
+    <div class="kv"><span>Income tax (2026 brackets)</span><b>${fmt(incomeTax)}</b></div>
+    <div class="kv"><span>Self-employment tax (incl. ${addlMed>0?'0.9% additional Medicare': '0 addl. Medicare'})</span><b>${fmt(seTax)}</b></div>
+    <div class="kv"><span>Tax before credits</span><b>${fmt(taxBeforeCredits)}</b></div>
+    <div class="kv"><span>− Child Tax Credit (${nKids} child${nKids===1?'':'ren'}${agi>ctcThresh?' · phased out':''})</span><b>−${fmt(ctcNonref)}</b></div>
+    ${ctcRefundable>0?`<div class="kv"><span>− Refundable CTC/baby credit portion</span><b>−${fmt(ctcRefundable)}</b></div>`:''}
+    <div class="kv"><span>− EITC (${nKids===0?'no children':'earned income above phaseout — $0'})</span><b>−${fmt(eitc)}</b></div>
+    <div class="kv total"><span><b>Total federal tax after credits</b></span><b>${fmt(totalTax)}</b></div>
+    <div class="kv"><span>Withholding + estimated payments</span><b>${fmt(paid)}</b></div>
+    <div class="kv total"><span><b>Refund / (amount owed)</b></span><b class="${diff>=0?'refund':'owe'}">${fmt(diff)}</b></div>`;
+  if(taxableBeforeQBI > QBI_THRESH[status]){
+    rows += `<div class="note">⚠️ Your income exceeds the 2026 QBI phase-in threshold (${fmt(QBI_THRESH[status])}). The full 20% may be limited by W-2 wages / property factors or SSTB rules — ask your preparer to model Form 8995-A.</div>`;
+  }
+  if(diff < 0){
+    rows += `<div class="note">💡 You may owe an underpayment penalty if estimates fell short of 90% of current-year or 100%/110% of prior-year tax. Consider a safe-harbor estimate: ~${fmt(Math.max(0,totalTax*0.9 - paid))} more.</div>`;
+  }
+  $('yrLabel').textContent = TAX_YEAR + ' tax year (update constants each January)';$('report').innerHTML = rows;
+
+  $('mbr').style.width = Math.min(100, (taxable/(BR[status][5][0]||1))*100) + '%';
+  $('mbrTxt').textContent = `Marginal rate ${(marg*100).toFixed(0)}% · each extra $100 of deduction saves ~$${Math.round(100*marg + (netProfit>0?100*marg*0:0))} income tax${netProfit>0?' + up to ~$15 SE tax':''}`;
+
+  $('sSummary').textContent = `AGI ${fmt(agi)} · Tax ${fmt(totalTax)} · Paid ${fmt(paid)}`;
+  const sr = $('sRefund'); sr.textContent = fmt(diff);
+  sr.className = 'big ' + (diff>=0?'refund':'owe');
+}
+function $(id){return document.getElementById(id);}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  [1,2,3,4].forEach(n=>$('tab'+n).classList.toggle('hidden', n!==+t.dataset.t));
+});
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input', calc));
+renderBiz(); calc();
+</script>
+</body>
+</html>
